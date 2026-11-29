@@ -10,7 +10,7 @@ import (
 	"github.com/dayaneroot/auth-service/pkg/httputil"
 )
 
-func MetricsAuth(token string) func(http.Handler) http.Handler {
+func MetricsAuth(token string, trustProxy bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if token != "" {
@@ -22,7 +22,7 @@ func MetricsAuth(token string) func(http.Handler) http.Handler {
 				httputil.WriteError(w, domain.ErrUnauthorized)
 				return
 			}
-			if isLoopback(r) {
+			if !trustProxy && isLoopback(r) {
 				next.ServeHTTP(w, r)
 				return
 			}

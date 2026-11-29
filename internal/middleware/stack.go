@@ -25,7 +25,7 @@ func (s Stack) Use(r chi.Router) {
 	r.Use(SecurityHeaders(s.Production))
 	r.Use(Logging(s.Logger))
 	if s.TrustProxy {
-		r.Use(chimw.RealIP)
+		r.Use(chimw.ClientIPFromHeader("X-Real-IP"))
 	}
 	r.Use(chimw.Timeout(s.Timeout))
 	r.Use(cors.Handler(cors.Options{
