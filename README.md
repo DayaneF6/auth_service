@@ -2,7 +2,7 @@
 
 API de autenticação em Go para portfólio — registro, login, JWT, refresh em cookie HttpOnly, RBAC e auditoria.
 
-**Stack:** Go 1.25 · chi · PostgreSQL · Redis · JWT · bcrypt · Prometheus
+**Stack:** Go 1.26 · chi · PostgreSQL · Redis · JWT · bcrypt · Prometheus
 
 ---
 
@@ -215,7 +215,7 @@ Obrigatório em produção (validado no boot):
 - `AUTH_JWT_REFRESH_COOKIE_SECURE=true`
 - `AUTH_HTTP_ALLOWED_ORIGINS` explícito (sem `*` — cookies com credenciais)
 - Postgres com SSL (`AUTH_POSTGRES_SSLMODE` ≠ `disable`)
-- Atrás de proxy reverso: `AUTH_HTTP_TRUST_PROXY=true` (habilita RealIP; sem isso o IP vem só de `RemoteAddr`)
+- Se o proxy reverso for a única entrada da API e sobrescrever `X-Real-IP`, use `AUTH_HTTP_TRUST_PROXY=true`. Com o proxy habilitado, configure `AUTH_HTTP_METRICS_TOKEN` para acessar `/metrics`.
 
 ---
 
