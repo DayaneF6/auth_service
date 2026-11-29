@@ -2,6 +2,7 @@
 package httputil
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -11,7 +12,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/dayaneroot/auth-service/internal/domain"
 )
@@ -54,8 +54,11 @@ func Message(w http.ResponseWriter, status int, msg string) {
 
 // Decode parses JSON with a 1 MiB cap; rejects unknown fields and trailing values.
 func Decode(w http.ResponseWriter, r *http.Request, dst any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, MaxBody)
-	dec := json.NewDecoder(r.Body)
+	return decodeJSON(w, http.MaxBytesReader(w, r.Body, MaxBody), dst)
+}
+
+func decodeJSON(w http.ResponseWriter, body io.Reader, dst any) bool {
+	dec := json.NewDecoder(body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		WriteDecodeError(w)
@@ -68,16 +71,18 @@ func Decode(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return true
 }
 
-// ReadBodyHash reads the raw body (idempotency) and returns a SHA-256 hex digest.
-func ReadBodyHash(w http.ResponseWriter, r *http.Request) (raw []byte, hash string, ok bool) {
-	r.Body = http.MaxBytesReader(w, r.Body, MaxBody)
-	raw, err := io.ReadAll(r.Body)
+// DecodeWithHash validates JSON and hashes its original bytes for idempotency.
+func DecodeWithHash(w http.ResponseWriter, r *http.Request, dst any) (string, bool) {
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBody))
 	if err != nil {
 		WriteDecodeError(w)
-		return nil, "", false
+		return "", false
+	}
+	if !decodeJSON(w, bytes.NewReader(raw), dst) {
+		return "", false
 	}
 	sum := sha256.Sum256(raw)
-	return raw, hex.EncodeToString(sum[:]), true
+	return hex.EncodeToString(sum[:]), true
 }
 
 func WriteTokenPair(w http.ResponseWriter, pair *domain.TokenPair) {
@@ -151,7 +156,7 @@ func SanitizeIdempotencyKey(key string) string {
 		if b.Len() >= maxIdempotencyKey {
 			break
 		}
-		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '-' {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
 			b.WriteRune(r)
 		}
 	}
