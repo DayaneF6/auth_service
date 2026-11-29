@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM golang:1.25-alpine AS builder
+FROM golang:1.26-alpine AS builder
 
 RUN apk add --no-cache git ca-certificates
 
@@ -11,7 +11,7 @@ RUN go mod download
 
 COPY . .
 
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+RUN CGO_ENABLED=0 go build \
     -ldflags="-w -s" \
     -o /bin/auth-service \
     ./cmd/api
@@ -26,6 +26,7 @@ WORKDIR /app
 
 COPY --from=builder /bin/auth-service /app/auth-service
 COPY config/config.yaml /app/config/config.yaml
+COPY docs/openapi.yaml /app/docs/openapi.yaml
 
 USER app
 

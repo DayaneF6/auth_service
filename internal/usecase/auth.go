@@ -16,7 +16,7 @@ import (
 
 const defaultRole = "user"
 
-// AuthService orchestrates auth flows; it never invokes a shell or interprets user input as commands.
+// AuthService orchestrates account, credential, and session operations.
 type AuthService struct {
 	cfg        *config.Config
 	jwt        *jwtsvc.Service
@@ -59,8 +59,6 @@ func NewAuthService(cfg *config.Config, jwt *jwtsvc.Service, repos Repos, infra 
 		mailer: infra.Mailer, emailLimit: infra.EmailLimit,
 	}
 }
-
-// Input DTOs carry validator tags (safe_text / safe_password / hex token format).
 
 type RegisterInput struct {
 	Email    string `validate:"required,email,max=255,safe_text"`

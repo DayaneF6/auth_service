@@ -27,12 +27,16 @@ func NewAuth(cfg *config.Config, svc *usecase.AuthService, idem *redisinfra.Idem
 
 func (h *Auth) Register(w http.ResponseWriter, r *http.Request) {
 	var body credentialsBody
-	raw, bodyHash, ok := httputil.ReadBodyHash(w, r)
-	if !ok {
-		return
-	}
-	if err := json.Unmarshal(raw, &body); err != nil {
-		httputil.WriteDecodeError(w)
+	key := httputil.SanitizeIdempotencyKey(r.Header.Get("Idempotency-Key"))
+	idempotent := key != "" && h.idem != nil
+	var bodyHash string
+	if idempotent {
+		var ok bool
+		bodyHash, ok = httputil.DecodeWithHash(w, r, &body)
+		if !ok {
+			return
+		}
+	} else if !httputil.Decode(w, r, &body) {
 		return
 	}
 	ip, ua := peer(r)
@@ -46,8 +50,7 @@ func (h *Auth) Register(w http.ResponseWriter, r *http.Request) {
 		return json.Marshal(httputil.MessageWithDevToken(h.cfg.ExposeDevTokens(),
 			"user created", "verification_token", tok))
 	}
-	key := httputil.SanitizeIdempotencyKey(r.Header.Get("Idempotency-Key"))
-	if key != "" && h.idem != nil {
+	if idempotent {
 		httputil.RunIdempotent(w, r.Context(), h.idem, "register:"+key+":"+bodyHash, run)
 		return
 	}
@@ -122,7 +125,9 @@ func (h *Auth) LogoutAll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Auth) ForgotPassword(w http.ResponseWriter, r *http.Request) {
-	var body struct{ Email string `json:"email"` }
+	var body struct {
+		Email string `json:"email"`
+	}
 	if !httputil.Decode(w, r, &body) {
 		return
 	}

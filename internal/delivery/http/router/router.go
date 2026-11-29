@@ -42,11 +42,11 @@ func New(deps Deps) http.Handler {
 	mountHealth(r, health)
 
 	if deps.Config.Telemetry.MetricsEnabled {
-		r.With(middleware.MetricsAuth(deps.Config.HTTP.MetricsToken)).
+		r.With(middleware.MetricsAuth(deps.Config.HTTP.MetricsToken, deps.Config.HTTP.TrustProxy)).
 			Handle("/metrics", promhttp.Handler())
 	}
 
-	r.Get("/docs", handler.DocsRedoc("/openapi.yaml"))
+	r.Get("/docs", handler.DocsRedoc)
 	r.Get("/openapi.yaml", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "docs/openapi.yaml")
 	})

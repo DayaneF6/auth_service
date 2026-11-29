@@ -40,7 +40,7 @@ type HTTPConfig struct {
 	AllowedOrigins  []string      `mapstructure:"allowed_origins"`
 	MaxHeaderBytes  int           `mapstructure:"max_header_bytes"`
 	MetricsToken    string        `mapstructure:"metrics_token"`
-	// TrustProxy enables chi RealIP (X-Forwarded-For / X-Real-IP). Only set behind a trusted reverse proxy.
+	// TrustProxy accepts X-Real-IP from a reverse proxy that overwrites the header.
 	TrustProxy bool `mapstructure:"trust_proxy"`
 }
 
@@ -88,7 +88,7 @@ type RedisConfig struct {
 }
 
 type JWTConfig struct {
-	AccessSecret          string        `mapstructure:"access_secret"`
+	AccessSecret string `mapstructure:"access_secret"`
 	// RefreshSecret is unused (refresh tokens are opaque); kept for backward-compatible env files.
 	RefreshSecret         string        `mapstructure:"refresh_secret"`
 	AccessTTL             time.Duration `mapstructure:"access_ttl"`
@@ -112,14 +112,14 @@ type EmailConfig struct {
 }
 
 type SecurityConfig struct {
-	BcryptCost             int           `mapstructure:"bcrypt_cost"`
-	RateLimitRPM             int           `mapstructure:"rate_limit_rpm"` // global ceiling per IP on /api/v1
-	LoginRateLimitRPM        int           `mapstructure:"login_rate_limit_rpm"`
-	RegisterRateLimitRPM     int           `mapstructure:"register_rate_limit_rpm"`
-	RefreshRateLimitRPM      int           `mapstructure:"refresh_rate_limit_rpm"`
-	SensitiveRateLimitRPM    int           `mapstructure:"sensitive_rate_limit_rpm"` // forgot / reset / verify
-	LoginMaxAttempts         int           `mapstructure:"login_max_attempts"`
-	LoginLockoutDuration     time.Duration `mapstructure:"login_lockout_duration"`
+	BcryptCost            int           `mapstructure:"bcrypt_cost"`
+	RateLimitRPM          int           `mapstructure:"rate_limit_rpm"` // global ceiling per IP on /api/v1
+	LoginRateLimitRPM     int           `mapstructure:"login_rate_limit_rpm"`
+	RegisterRateLimitRPM  int           `mapstructure:"register_rate_limit_rpm"`
+	RefreshRateLimitRPM   int           `mapstructure:"refresh_rate_limit_rpm"`
+	SensitiveRateLimitRPM int           `mapstructure:"sensitive_rate_limit_rpm"` // forgot / reset / verify
+	LoginMaxAttempts      int           `mapstructure:"login_max_attempts"`
+	LoginLockoutDuration  time.Duration `mapstructure:"login_lockout_duration"`
 }
 
 type TelemetryConfig struct {
@@ -134,9 +134,9 @@ func (c *Config) IsProduction() bool {
 	return strings.EqualFold(c.App.Environment, "production")
 }
 
-// ExposeDevTokens is true when one-time tokens may be returned in API JSON (local / email off).
+// ExposeDevTokens enables local testing without an email provider.
 func (c *Config) ExposeDevTokens() bool {
-	return !c.Email.Enabled || !c.IsProduction()
+	return !c.IsProduction() && !c.Email.Enabled
 }
 
 // Load reads .env, config files, and AUTH_* environment variables.
@@ -265,8 +265,8 @@ func setDefaults(v *viper.Viper) map[string]any {
 		"http.host": "0.0.0.0", "http.port": 8080,
 		"http.read_timeout": "15s", "http.write_timeout": "15s", "http.idle_timeout": "60s",
 		"http.shutdown_timeout": "10s", "http.allowed_origins": []string{"http://localhost:3000"},
-		"http.max_header_bytes": 1048576, "http.trust_proxy": false,
-		"postgres.host":         "localhost", "postgres.port": 5432, "postgres.user": "auth",
+		"http.max_header_bytes": 1048576, "http.trust_proxy": false, "http.metrics_token": "",
+		"postgres.host": "localhost", "postgres.port": 5432, "postgres.user": "auth",
 		"postgres.password": "auth", "postgres.database": "auth", "postgres.sslmode": "disable",
 		"postgres.max_open_conns": 25, "postgres.max_idle_conns": 10,
 		"postgres.conn_max_lifetime": "30m", "postgres.conn_max_idle_time": "5m",
@@ -277,15 +277,15 @@ func setDefaults(v *viper.Viper) map[string]any {
 		"jwt.refresh_cookie_name": "refresh_token", "jwt.refresh_cookie_secure": false,
 		"jwt.refresh_cookie_domain": "", "jwt.refresh_cookie_path": "/",
 		"jwt.refresh_cookie_samesite": "Strict",
-		"email.enabled": false, "email.from": "",
-		"email.verify_link_base": "http://localhost:3000/verify-email",
-		"email.reset_link_base":  "http://localhost:3000/reset-password",
+		"email.enabled":               false, "email.from": "",
+		"email.verify_link_base":    "http://localhost:3000/verify-email",
+		"email.reset_link_base":     "http://localhost:3000/reset-password",
 		"email.per_recipient_limit": 5, "email.per_recipient_window": "1h",
-		"security.bcrypt_cost": 12,
+		"security.bcrypt_cost":    12,
 		"security.rate_limit_rpm": 120, "security.login_rate_limit_rpm": 10,
 		"security.register_rate_limit_rpm": 30, "security.refresh_rate_limit_rpm": 20,
 		"security.sensitive_rate_limit_rpm": 5,
-		"security.login_max_attempts": 5, "security.login_lockout_duration": "15m",
+		"security.login_max_attempts":       5, "security.login_lockout_duration": "15m",
 		"telemetry.log_level": "info", "telemetry.tracing_enabled": false,
 		"telemetry.otlp_insecure": true, "telemetry.metrics_enabled": true,
 	}
