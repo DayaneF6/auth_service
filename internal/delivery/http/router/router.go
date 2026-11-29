@@ -46,7 +46,7 @@ func New(deps Deps) http.Handler {
 			Handle("/metrics", promhttp.Handler())
 	}
 
-	r.Get("/docs", handler.DocsRedoc("/openapi.yaml"))
+	r.Get("/docs", handler.DocsRedoc)
 	r.Get("/openapi.yaml", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "docs/openapi.yaml")
 	})
