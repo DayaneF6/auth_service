@@ -40,7 +40,7 @@ type HTTPConfig struct {
 	AllowedOrigins  []string      `mapstructure:"allowed_origins"`
 	MaxHeaderBytes  int           `mapstructure:"max_header_bytes"`
 	MetricsToken    string        `mapstructure:"metrics_token"`
-	// TrustProxy enables chi RealIP (X-Forwarded-For / X-Real-IP). Only set behind a trusted reverse proxy.
+	// TrustProxy accepts X-Real-IP from a reverse proxy that overwrites the header.
 	TrustProxy bool `mapstructure:"trust_proxy"`
 }
 
