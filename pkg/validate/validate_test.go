@@ -1,6 +1,9 @@
 package validate
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestIsSafeTextRejectsShellMeta(t *testing.T) {
 	cases := []string{
@@ -28,5 +31,12 @@ func TestIsSafePasswordAllowsSymbols(t *testing.T) {
 	}
 	if IsSafePassword("pass\nword") {
 		t.Fatal("expected newline rejected")
+	}
+}
+
+func TestIsSafePasswordEnforcesBcryptByteLimit(t *testing.T) {
+	password := strings.Repeat("é", 36)
+	if !IsSafePassword(password) || IsSafePassword(password+"a") {
+		t.Fatal("expected passwords to be limited to 72 UTF-8 bytes")
 	}
 }

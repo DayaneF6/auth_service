@@ -1,5 +1,4 @@
-// Package validate wraps go-playground/validator with injection-safe custom rules.
-// Tests are in validate_test.go (standard Go layout: code vs _test.go).
+// Package validate provides input validation and log sanitization.
 package validate
 
 import (
@@ -46,9 +45,9 @@ func IsSafeText(s string) bool {
 	return !containsShellMeta(s) && !containsEncodedInjectionHint(s)
 }
 
-// IsSafePassword allows symbols in passwords but blocks nulls and newlines.
+// IsSafePassword enforces bcrypt’s byte limit and rejects nulls and newlines.
 func IsSafePassword(s string) bool {
-	if strings.IndexByte(s, 0) >= 0 {
+	if len(s) > 72 || strings.IndexByte(s, 0) >= 0 {
 		return false
 	}
 	for _, r := range s {
