@@ -14,12 +14,16 @@ import (
 	"time"
 
 	"github.com/dayaneroot/auth-service/internal/domain"
+	chimw "github.com/go-chi/chi/v5/middleware"
 )
 
 const MaxBody = 1 << 20
 
-// ClientIP returns RemoteAddr (use chi RealIP + trust_proxy behind a reverse proxy).
+// ClientIP prefers the trusted proxy address and falls back to the connection peer.
 func ClientIP(r *http.Request) string {
+	if ip := chimw.GetClientIP(r.Context()); ip != "" {
+		return ip
+	}
 	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
 	if err != nil {
 		return strings.Trim(strings.TrimSpace(r.RemoteAddr), "[]")
