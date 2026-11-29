@@ -9,21 +9,21 @@ API de autenticação em Go para portfólio — registro, login, JWT, refresh em
 ## Início rápido
 
 ```bash
-cp .env.example .env          # ajuste AUTH_HTTP_PORT se precisar (ex.: 8081)
+cp .env.example .env
 docker compose up -d postgres redis migrate
 make run
 ```
 
 | Recurso | URL |
 |---------|-----|
-| API | `http://localhost:8081/api/v1` |
-| Docs (Redoc) | `http://localhost:8081/docs` |
-| OpenAPI | `http://localhost:8081/openapi.yaml` |
-| Health | `http://localhost:8081/health` |
+| API | `http://localhost:8080/api/v1` |
+| Docs (Redoc) | `http://localhost:8080/docs` |
+| OpenAPI | `http://localhost:8080/openapi.yaml` |
+| Health | `http://localhost:8080/health` |
 
 > **Docker parado?** O `make run` local precisa do Postgres e Redis. Suba com o comando acima antes de rodar a API.
 
-**Tudo no Docker** (API incluída):
+**Tudo no Docker** (API incluída). Se alterar `AUTH_HTTP_PORT` no `.env`, use essa porta nas URLs. Para rodar o teste de ponta a ponta, passe a porta em `make test-e2e AUTH_HTTP_PORT=...`.
 
 ```bash
 docker compose up -d --build
@@ -72,7 +72,8 @@ sequenceDiagram
 ```
 cmd/api/              → main
 internal/
-  delivery/http/      → router, handlers, middleware  (HTTP)
+  delivery/http/      → router e handlers HTTP
+  middleware/         → autenticação, RBAC e observabilidade
   usecase/            → auth.go (fluxos) + internal.go (tokens, email, audit)
   domain/             → entidades + interfaces (ports)
   repository/postgres → SQL
@@ -120,7 +121,7 @@ Documentação completa: [`docs/openapi.yaml`](docs/openapi.yaml) · Postman: [`
 ## Testar manualmente
 
 ```bash
-BASE=http://localhost:8081
+BASE=http://localhost:8080
 
 # 1. Registrar
 curl -s -X POST "$BASE/api/v1/auth/register" \
@@ -144,7 +145,7 @@ curl -s -b cookies.txt -c cookies.txt -X POST "$BASE/api/v1/auth/refresh"
 ```bash
 make test       # unitários (não precisa de gcc)
 make test-race  # ou: make race — requer gcc (build-essential)
-make test-e2e   # API rodando (usa porta do .env)
+make test-e2e   # API rodando (porta padrão 8080)
 ```
 
 > `make race` usa o detector de race do Go, que exige **CGO + gcc**. No Ubuntu/Debian:
@@ -162,7 +163,7 @@ make test-e2e   # API rodando (usa porta do .env)
 | Replay | Reuso de refresh revogado → revoga família inteira |
 | Lockout | 5 falhas de login → bloqueio temporário (`account_locked`, 429) |
 | Rate limit | Por IP no Redis — global + por rota |
-| Injection | SQL parametrizado (pgx); links de e-mail via `url.Parse` (http/https); HTML escapado; tokens 64 hex; entradas com `safe_text` / `safe_password` (sem execução de shell — o serviço não chama `os/exec`) |
+| Validação | SQL parametrizado (pgx), links de e-mail HTTP(S), HTML escapado e tokens hexadecimais. Senhas de até 72 bytes para bcrypt. |
 
 **Limites padrão (req/min por IP):**
 
@@ -180,7 +181,7 @@ Erros padronizados: `{ "code", "message", "details?" }`. Em rate limit: HTTP 429
 
 ## E-mail (Resend)
 
-Com `AUTH_EMAIL_ENABLED=false` (padrão), os tokens de verificação/reset aparecem na resposta JSON para testes locais.
+Fora de produção, com `AUTH_EMAIL_ENABLED=false` (padrão), as respostas de cadastro e recuperação incluem os tokens para testes locais.
 
 Para enviar de verdade:
 
@@ -200,7 +201,7 @@ O front deve ler `?token=` na URL e chamar `POST /api/v1/auth/verify-email` ou `
 
 **Limite anti-abuso:** até `AUTH_EMAIL_PER_RECIPIENT_LIMIT` (default 5) e-mails por destinatário a cada `AUTH_EMAIL_PER_RECIPIENT_WINDOW` (default 1h), via Redis. No registro, estouro retorna `429 rate_limited`; no forgot-password a API responde igual, sem enviar.
 
-Em produção com e-mail ativo, os tokens **não** vão mais no JSON da API.
+Em produção, a API nunca retorna esses tokens no JSON. Habilite o envio de e-mails para entregar os links de verificação e recuperação.
 
 ---
 

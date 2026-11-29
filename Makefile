@@ -1,4 +1,4 @@
-.PHONY: run build test test-race race lint docker-up docker-down migrate dev setup-db
+.PHONY: run build test test-race race test-e2e lint docker-up docker-down docker-logs migrate-up migrate-down dev setup-db
 
 APP_NAME=auth-service
 MAIN_PATH=./cmd/api
@@ -24,7 +24,7 @@ test-race:
 race: test-race
 
 test-e2e:
-	BASE_URL=$${BASE_URL:-http://localhost:$${AUTH_HTTP_PORT:-8081}} bash scripts/e2e.sh
+	BASE_URL="$(BASE_URL)" AUTH_HTTP_PORT="$(AUTH_HTTP_PORT)" bash scripts/e2e.sh
 
 lint:
 	golangci-lint run ./...
