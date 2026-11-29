@@ -1,4 +1,3 @@
-// Private auth implementation: validation, tokens, audit, email (paired with auth.go).
 package usecase
 
 import (
@@ -28,8 +27,6 @@ var mailCopy = [...]struct{ subject, plain string }{
 	{"Verify your email", "Open this link to verify your email (expires in 24h):\n%s"},
 	{"Reset your password", "Open this link to reset your password (expires in 1h):\n%s"},
 }
-
-// Validation and email normalization.
 
 func requireInput(in any) error {
 	if err := validate.Struct(in); err != nil {
@@ -124,9 +121,10 @@ func (s *AuthService) issueTokens(ctx context.Context, userID, sessionID, family
 	}, nil
 }
 
-// Outbound email via Resend (skipped when email.enabled is false).
-
 func (s *AuthService) sendActionEmail(ctx context.Context, to, rawToken string, kind mailKind) error {
+	if !s.cfg.Email.Enabled || s.mailer == nil {
+		return nil
+	}
 	base := s.cfg.Email.VerifyLinkBase
 	if kind == mailReset {
 		base = s.cfg.Email.ResetLinkBase
@@ -138,7 +136,9 @@ func (s *AuthService) sendActionEmail(ctx context.Context, to, rawToken string, 
 	mc := mailCopy[kind]
 	esc := html.EscapeString(link)
 	htmlBody := fmt.Sprintf(`<p><a href="%s">%s</a></p>`, esc, esc)
-	return s.sendTransactional(ctx, to, mc.subject, fmt.Sprintf(mc.plain, link), htmlBody)
+	return s.mailer.Send(ctx, domain.EmailMessage{
+		To: normEmail(to), Subject: mc.subject, Text: fmt.Sprintf(mc.plain, link), HTML: htmlBody,
+	})
 }
 
 func (s *AuthService) consumeEmailQuota(ctx context.Context, to string) error {
@@ -154,13 +154,4 @@ func (s *AuthService) consumeEmailQuota(ctx context.Context, to string) error {
 		return domain.ErrRateLimited
 	}
 	return nil
-}
-
-func (s *AuthService) sendTransactional(ctx context.Context, to, subject, text, htmlBody string) error {
-	if !s.cfg.Email.Enabled || s.mailer == nil {
-		return nil
-	}
-	return s.mailer.Send(ctx, domain.EmailMessage{
-		To: normEmail(to), Subject: subject, Text: text, HTML: htmlBody,
-	})
 }
