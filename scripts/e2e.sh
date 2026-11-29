@@ -37,3 +37,19 @@ echo "→ login (cookie jar)"
 login=$(curl -fsS -c "$cookies" -X POST "$BASE_URL/api/v1/auth/login" \
   -H "Content-Type: application/json" \
   -d "$payload")
+access=$(echo "$login" | jq -r '.access_token')
+test -n "$access" && test "$access" != "null"
+
+echo "→ me"
+curl -fsS "$BASE_URL/api/v1/me" -H "Authorization: Bearer $access" | jq -e '.Email' >/dev/null
+
+echo "→ refresh (cookie)"
+refresh=$(curl -fsS -b "$cookies" -c "$cookies" -X POST "$BASE_URL/api/v1/auth/refresh")
+access2=$(echo "$refresh" | jq -r '.access_token')
+test -n "$access2" && test "$access2" != "null"
+
+echo "→ logout"
+curl -fsS -b "$cookies" -c "$cookies" -X POST "$BASE_URL/api/v1/auth/logout" \
+  -H "Authorization: Bearer $access2" >/dev/null
+
+echo "OK"
